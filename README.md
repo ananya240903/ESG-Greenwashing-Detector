@@ -1,5 +1,7 @@
 # ESG Greenwashing Detector
 
+[![CI](https://github.com/ananya240903/ESG-Greenwashing-Detector/actions/workflows/ci.yml/badge.svg)](https://github.com/ananya240903/ESG-Greenwashing-Detector/actions/workflows/ci.yml)
+
 Upload an Indian company's sustainability report and see which of its environmental claims are
 backed up by its own figures, which are vague, and which are left unsupported.
 
@@ -20,6 +22,10 @@ rest of a 40 to 80 page report by hand is slow. This project does a first pass a
 
 Everything is shown in a web dashboard, where you can upload reports, compare them and read
 every claim with its evidence.
+
+<!-- Screenshots live in docs/screenshots/ (overview.png, report.png, upload.png). To refresh one,
+     capture the running dashboard at about 1900 x 950 and save it under the same name. -->
+![The Overview page: risk score and verdict mix for every report](docs/screenshots/overview.png)
 
 > **Read the scores with care.** On a hand-labelled test set the verdicts score a macro F1 of 0.49,
 > where 1.0 is perfect, against 0.26 for the simple baseline it replaced. Use them to compare
@@ -106,6 +112,10 @@ share a filtered view.
   are; download the list as CSV. The **Manage** menu re-runs the analysis or removes the report.
 - **Upload** adds new reports and shows every report's progress through the pipeline. Any report
   can be re-run or removed here, including one that failed.
+
+| Report | Upload |
+|---|---|
+| ![A report's claims, with where they sit in the BRSR and their evidence](docs/screenshots/report.png) | ![A report moving through the pipeline](docs/screenshots/upload.png) |
 
 Removing a report deletes its PDF and everything derived from it. Uploading the same PDF again
 re-creates it from scratch. Uploading a file that is already there just opens the existing report.
@@ -339,20 +349,28 @@ have their own READMEs with the details of each stage and every setting.
 
 ## Development
 
-**Tests**
+**Tests** (each block from the repository root; on macOS and Linux use `.venv/bin/` instead of
+`.venv/Scripts/`, and `./mvnw` instead of `mvnw.cmd`). The same tests run on GitHub Actions for
+every push and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 ```bash
-# Python unit tests (no models, database or Kafka needed)
-cd nlp-analyzer
-python -m venv ../.venv
-../.venv/Scripts/pip install -r requirements.txt -c constraints.txt   # bin/ instead of Scripts/ on macOS and Linux
-../.venv/Scripts/python -m pytest
+# Python environment, with the same pinned versions as the Docker images
+python -m venv .venv
+.venv/Scripts/pip install torch -c nlp-analyzer/constraints.txt     --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+.venv/Scripts/pip install -r nlp-analyzer/requirements.txt -c nlp-analyzer/constraints.txt
 
-# Java tests (an in-memory H2 database stands in for Postgres)
-cd ingestor-api && ./mvnw test        # mvnw.cmd on Windows
+# Worker unit tests (no models, database or Kafka needed)
+cd nlp-analyzer && ../.venv/Scripts/python -m pytest
 
-# Parse PDFs locally and print what the chunker found, without Postgres or Kafka
-../.venv/Scripts/python scripts/parse_pdf.py ../data/*.pdf
+# Dashboard tests (a small fake of the API runs inside the tests; no Docker needed)
+.venv/Scripts/pip install -r dashboard/requirements.txt -c dashboard/constraints.txt pytest
+cd dashboard && ../.venv/Scripts/python -m pytest
+
+# Java tests (an in-memory H2 database stands in for Postgres, and Kafka is mocked)
+cd ingestor-api && mvnw.cmd test
+
+# Parse PDFs and print what the chunker found, without Postgres or Kafka
+cd nlp-analyzer && ../.venv/Scripts/python scripts/parse_pdf.py ../data/*.pdf
 ```
 
 **Evaluation** runs in Docker, where the models are:
