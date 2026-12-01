@@ -58,6 +58,7 @@ def picked(event, name: str) -> dict | None:
 
 
 order = df.sort_values("riskScore", ascending=False)["report"].tolist()
+LABEL_PX = 280  # room for long names such as "THE FERTILISERS AND CHEMICALS TRAVANCORE LIMITED FY2026"
 left, right = st.columns(2)
 
 with left, st.container(border=True):
@@ -67,7 +68,7 @@ with left, st.container(border=True):
         alt.Chart(df)
         .mark_bar(cornerRadiusEnd=4, cursor="pointer")
         .encode(
-            y=alt.Y("report:N", sort=order, title=None),
+            y=alt.Y("report:N", sort=order, title=None, axis=alt.Axis(labelLimit=LABEL_PX)),
             x=alt.X("riskScore:Q", title="Risk score (0-100)", scale=alt.Scale(domain=[0, 100])),
             color=alt.value("#2a78d6"),
             opacity=alt.condition(pick, alt.value(1.0), alt.value(0.45)),
@@ -96,7 +97,7 @@ with right, st.container(border=True):
         alt.Chart(mix)
         .mark_bar(cursor="pointer", stroke="white", strokeWidth=2)
         .encode(
-            y=alt.Y("report:N", sort=order, title=None),
+            y=alt.Y("report:N", sort=order, title=None, axis=alt.Axis(labelLimit=LABEL_PX)),
             x=alt.X("sum(count):Q", stack="normalize", title="Share of claims", axis=alt.Axis(format="%")),
             color=alt.Color("verdict:N", title=None, legend=alt.Legend(orient="bottom"),
                             scale=alt.Scale(domain=list(labels.values()),

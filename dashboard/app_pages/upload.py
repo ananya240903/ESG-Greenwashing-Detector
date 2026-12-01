@@ -1,3 +1,5 @@
+import datetime
+
 import pandas as pd
 import streamlit as st
 
@@ -15,6 +17,12 @@ STEP_TEXT = {
 }
 MAX_MB = 50  # the API's spring.servlet.multipart.max-file-size
 
+
+def latest_finished_fy(today: datetime.date) -> int:
+    """The year in which the most recent Indian financial year (April to March) ended."""
+    return today.year if today.month >= 4 else today.year - 1
+
+
 st.caption("Add a BRSR report. It goes through the same pipeline as the others and appears on the "
            "overview once it is analysed, usually within a few minutes.")
 
@@ -22,7 +30,8 @@ with st.form("upload", clear_on_submit=True, border=True):
     pdf = st.file_uploader("BRSR report (PDF)", type="pdf", max_upload_size=MAX_MB)
     with st.container(horizontal=True):
         company = st.text_input("Company", max_chars=200, placeholder="e.g. Infosys")
-        fiscal_year = st.number_input("Financial year ends in", min_value=2000, max_value=2100, value=2025,
+        fiscal_year = st.number_input("Financial year ends in", min_value=2000, max_value=2100,
+                                      value=latest_finished_fy(datetime.date.today()),
                                       step=1, help="FY2024-25 is 2025.")
     submitted = st.form_submit_button("Upload and analyse", icon=":material/upload:", type="primary")
 
