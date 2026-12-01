@@ -8,12 +8,20 @@ import com.greensense.disclosure_ingestor.storage.ReportStorage;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.UncheckedIOException;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class ReportService {
+
+    private static final Logger log = LoggerFactory.getLogger(ReportService.class);
 
     private final ReportRepository repository;
     private final ReportStorage storage;
@@ -61,8 +69,38 @@ public class ReportService {
         report.setStatus(ReportStatus.UPLOADED);
         report.setError(null);
         report = repository.save(report);
+        log.info("Re-queued report {} ({} FY{})", id, report.getCompany(), report.getFiscalYear());
         publisher.publishUploaded(report.getId());
         return report;
+    }
+
+    /** A worker is parsing or analysing the report right now, so it cannot be removed yet. */
+    public static class ReportBusyException extends RuntimeException {
+        public ReportBusyException(String message) {
+            super(message);
+        }
+    }
+
+    private static final Set<ReportStatus> BUSY = EnumSet.of(ReportStatus.PARSING, ReportStatus.ANALYZING);
+
+    /**
+     * Removes a report, everything derived from it, and its PDF. Refused while a worker is on it.
+     * A report still queued (UPLOADED or PARSED) can go: the workers skip IDs that no longer exist.
+     */
+    public void delete(long id) {
+        Report report = get(id);
+        if (repository.deleteUnlessIn(id, BUSY) == 0) {
+            throw new ReportBusyException("Report " + id + " is being processed (" + get(id).getStatus()
+                    + "); try again when it has finished");
+        }
+        log.info("Removed report {} ({} FY{}, {})", id, report.getCompany(), report.getFiscalYear(),
+                report.getOriginalFilename());
+        try {
+            storage.delete(report.getStorageKey());
+        } catch (UncheckedIOException e) {
+            // The report is gone either way; an orphaned file is harmless and only costs disk.
+            log.warn("Removed report {} but could not delete its file {}", id, report.getStorageKey(), e);
+        }
     }
 
     public Report get(long id) {

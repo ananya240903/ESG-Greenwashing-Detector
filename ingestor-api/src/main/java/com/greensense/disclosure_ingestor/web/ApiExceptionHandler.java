@@ -1,5 +1,6 @@
 package com.greensense.disclosure_ingestor.web;
 
+import com.greensense.disclosure_ingestor.service.ReportService;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -33,6 +34,11 @@ public class ApiExceptionHandler {
     public ProblemDetail conflict(DataIntegrityViolationException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "The same file was uploaded by another request at the same time");
+    }
+
+    @ExceptionHandler(ReportService.ReportBusyException.class)
+    public ProblemDetail busy(ReportService.ReportBusyException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

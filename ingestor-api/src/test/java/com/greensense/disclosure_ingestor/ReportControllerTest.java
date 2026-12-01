@@ -11,7 +11,10 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.greensense.disclosure_ingestor.model.ReportStatus;
+
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
@@ -103,5 +106,34 @@ class ReportControllerTest {
         mvc.perform(get("/api/reports").param("company", "wipro"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/reports/{id}", 999_999)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteRemovesTheReportAndItsFile() throws Exception {
+        mvc.perform(multipart("/api/reports").file(pdf("f"))
+                .param("company", "Wipro").param("fiscalYear", "2024")).andExpect(status().isAccepted());
+        var report = repository.findAll().get(0);
+        Path file = Path.of("target/test-reports", report.getStorageKey());
+        org.assertj.core.api.Assertions.assertThat(file).exists();
+
+        mvc.perform(delete("/api/reports/{id}", report.getId())).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/reports/{id}", report.getId())).andExpect(status().isNotFound());
+        org.assertj.core.api.Assertions.assertThat(file).doesNotExist();
+        mvc.perform(delete("/api/reports/{id}", report.getId())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteIsRefusedWhileAWorkerIsOnTheReport() throws Exception {
+        mvc.perform(multipart("/api/reports").file(pdf("g"))
+                .param("company", "HUL").param("fiscalYear", "2024")).andExpect(status().isAccepted());
+        var report = repository.findAll().get(0);
+        report.setStatus(ReportStatus.ANALYZING);
+        repository.save(report);
+
+        mvc.perform(delete("/api/reports/{id}", report.getId()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("ANALYZING")));
+        org.assertj.core.api.Assertions.assertThat(repository.existsById(report.getId())).isTrue();
     }
 }

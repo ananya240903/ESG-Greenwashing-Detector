@@ -6,6 +6,8 @@
 
 import streamlit as st
 
+import actions
+
 st.set_page_config(page_title="Greenwashing detector", page_icon=":material/eco:", layout="wide")
 
 page = st.navigation(
@@ -16,9 +18,10 @@ page = st.navigation(
                 help="One report's environmental claims, each with its verdict, the reason, and the "
                      "passages retrieved as evidence. Filter by verdict or search the text."),
         st.Page("app_pages/upload.py", title="Upload", icon=":material/upload_file:", url_path="upload",
-                help="Add a BRSR PDF and watch it move through the pipeline."),
+                help="Add a BRSR PDF and watch it move through the pipeline; re-run or remove reports."),
     ],
     position="top",
 )
+actions.show_flash()
 st.title(page.title, anchor=False)
 page.run()
