@@ -65,6 +65,13 @@ public class ReportController {
         return ReportResponse.of(service.get(id));
     }
 
+    /** Remove a report with its claims, verdicts and PDF. 204; 404 if unknown; 409 while a worker is on it. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable long id) {
+        service.delete(id);
+    }
+
     @PostMapping("/{id}/reprocess")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ReportResponse reprocess(@PathVariable long id) {

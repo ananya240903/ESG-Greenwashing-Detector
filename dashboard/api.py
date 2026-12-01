@@ -14,9 +14,9 @@ import streamlit as st
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8080").rstrip("/")
 
 VERDICTS = {
-    "substantiated": {"label": "Substantiated", "color": "green", "icon": ":material/check_circle:"},
-    "vague": {"label": "Vague", "color": "orange", "icon": ":material/help:"},
-    "unsupported": {"label": "Unsupported", "color": "red", "icon": ":material/cancel:"},
+    "substantiated": {"label": "Substantiated", "color": "green", "hex": "#0aac23", "icon": ":material/check_circle:"},
+    "vague": {"label": "Vague", "color": "orange", "hex": "#fbb315", "icon": ":material/help:"},
+    "unsupported": {"label": "Unsupported", "color": "red", "hex": "#dc3c3d", "icon": ":material/cancel:"},
 }
 
 
@@ -28,7 +28,8 @@ def _send(req: urllib.request.Request | str, timeout: float = 30):
     """Returns (status, JSON body). The API's error responses carry a ProblemDetail 'detail'."""
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.status, json.load(resp)
+            body = resp.read()
+            return resp.status, json.loads(body) if body else None
     except urllib.error.HTTPError as exc:
         try:
             detail = json.load(exc).get("detail") or exc.reason
@@ -62,6 +63,25 @@ def upload(filename: str, data: bytes, company: str, fiscal_year: int) -> tuple[
                                  headers={"Content-Type": content_type})
     status, report = _send(req, timeout=120)
     return report, status == 202
+
+
+def delete_report(report_id: int) -> None:
+    """Remove a report with its claims, verdicts and PDF. Refused (409) while a worker is on it."""
+    _send(urllib.request.Request(f"{API_URL}/api/reports/{report_id}", method="DELETE"))
+    clear_cache()
+
+
+def reprocess(report_id: int) -> dict:
+    """Send a report through the pipeline again."""
+    report = _send(urllib.request.Request(f"{API_URL}/api/reports/{report_id}/reprocess", method="POST"))[1]
+    clear_cache()
+    return report
+
+
+def clear_cache() -> None:
+    """Drop cached API reads after a change, so every page shows the new state."""
+    risk.clear()
+    report_claims.clear()
 
 
 def report(report_id: int) -> dict:

@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
 
+import actions
 import api
 
 STEPS = ["UPLOADED", "PARSING", "PARSED", "ANALYZING", "ANALYZED"]
@@ -70,7 +71,7 @@ def progress():
                 step = STEPS.index(status)
                 st.progress(step / (len(STEPS) - 1), text=f"**{name}**: {STEP_TEXT[status]}")
             if status == "ANALYZED":
-                api.risk.clear()
+                api.clear_cache()
                 if st.button("Open report", icon=":material/arrow_forward:"):
                     st.switch_page("app_pages/report.py", query_params={"report": name})
 
@@ -96,8 +97,28 @@ def progress():
 
     # When the last job finishes, rerun the whole page so polling stops and the overview data refreshes.
     if any(map(in_progress, initial)) and not any(map(in_progress, rows)):
-        api.risk.clear()
+        api.clear_cache()
         st.rerun()
 
 
 progress()
+
+# Outside the polling fragment: a dialog cannot open inside one, and choices here should not reset every 5 s.
+if initial:
+    with st.container(border=True):
+        st.markdown("**Manage a report**")
+        by_id = {r["id"]: r for r in initial}
+        with st.container(horizontal=True, vertical_alignment="bottom"):
+            chosen_id = st.selectbox("Report", list(by_id), key="manage_report",
+                                     format_func=lambda i: f"{api.report_name(by_id[i])} · "
+                                                           f"{STEP_TEXT[by_id[i]['status']].lower()}")
+            chosen = by_id[chosen_id]
+            busy = chosen["status"] in ("PARSING", "ANALYZING")
+            if st.button("Re-run", icon=":material/refresh:", disabled=busy, key="rerun_report",
+                         help="Send the report through the pipeline again, e.g. after a failure."):
+                actions.rerun_pipeline(chosen_id, api.report_name(chosen))
+            if st.button("Remove", icon=":material/delete:", disabled=busy, key="remove_report",
+                         help="Delete the report, its claims and verdicts, and its PDF."):
+                actions.confirm_remove(chosen_id, api.report_name(chosen))
+        if busy:
+            st.caption("A worker is processing this report right now; it can be re-run or removed once it finishes.")

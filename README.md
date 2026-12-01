@@ -68,14 +68,22 @@ curl http://127.0.0.1:8080/api/reports/1
 | `GET /api/reports?company=` | List reports, optionally filtered by company name |
 | `GET /api/reports/{id}` | One report and its status |
 | `POST /api/reports/{id}/reprocess` | Send a report through the pipeline again |
+| `DELETE /api/reports/{id}` | Remove a report, everything derived from it (cascading deletes) and its PDF. 204; 409 while a worker is parsing or analysing it |
 | `GET /api/reports/risk` | Every analysed report with its verdict counts and risk score, riskiest first |
 | `GET /api/reports/{id}/claims?verdict=` | A report's claims in reading order, each with its verdict, cited reason and top 3 evidence passages; `verdict` filters to `substantiated`, `vague` or `unsupported` |
 
-The **dashboard** is at <http://127.0.0.1:8501>. The Overview page ranks the reports by risk score;
-select one to open its Report page, which lists every claim with its verdict, the reason, and the
-passages retrieved as evidence, with filters by verdict and a text search. The Upload page takes a
-new BRSR PDF (instead of the `curl` above) and shows it moving through the pipeline until it can be
-opened. The dashboard talks only to the API ([dashboard/](dashboard/)).
+The **dashboard** is at <http://127.0.0.1:8501>. It talks only to the API ([dashboard/](dashboard/)).
+
+- **Overview** ranks the reports by risk score and shows each one's verdict mix. Click a bar to open
+  that report, or a coloured segment to open just its vague or unsupported claims. Filter by company
+  and financial year.
+- **Report** lists every claim with its verdict, the reason and the passages retrieved as evidence.
+  A chart shows where in the BRSR the claims sit; click a bar to narrow the list to that section or
+  principle. Filter by verdict, topic, section or text, sort by specificity or confidence, and
+  download the filtered claims as CSV. Every filter is kept in the URL, so a filtered view can be
+  shared. The **Manage** menu re-runs or removes the report.
+- **Upload** takes a new BRSR PDF (instead of the `curl` above) and shows it moving through the
+  pipeline until it can be opened. Any report, including a failed one, can be re-run or removed here.
 
 Other ports: Postgres on `5432` (user/password/db `esg`), Kafdrop (Kafka UI) on `9000`.
 
@@ -188,6 +196,20 @@ and to find claims worth reading, not as findings about the companies.
 | Axis Bank | 42 | 28 | 6 | 8 | 33.3 |
 | Tata Steel | 143 | 96 | 27 | 20 | 32.7 |
 | HUL | 185 | 126 | 37 | 22 | 30.9 |
+
+These, and every metric in this README, were produced with the libraries installed at the time.
+NTPC was later re-run after an image rebuild had pulled newer versions (PyMuPDF 2.2 among them):
+parsing found 2 more tables (179 chunks instead of 177), one claim moved from vague to
+substantiated, and its risk score is now **64.0** (25 claims: 9 / 7 / 9). The code had not
+changed. To stop this happening again, the images now install exact versions.
+
+### Reproducibility
+
+`requirements.txt` gives the version ranges the code works with; `constraints.txt` (in
+[nlp-analyzer/](nlp-analyzer/constraints.txt) and [dashboard/](dashboard/constraints.txt)) pins
+the exact version of every installed package, and the Dockerfiles install with `-c constraints.txt`.
+To upgrade on purpose, change the ranges, rebuild, regenerate the file with `pip freeze` in the
+container, then re-run the reports and the evaluations so the numbers here match the code.
 
 ### Regulation tagging
 
