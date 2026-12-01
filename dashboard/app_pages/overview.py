@@ -17,7 +17,8 @@ except api.ApiError as exc:
     st.error(str(exc), title="No data")
     st.stop()
 if not rows:
-    st.warning("No report has been analysed yet. Upload a BRSR PDF to the API first.", title="No reports")
+    st.warning("No report has been analysed yet.", title="No reports")
+    st.page_link("app_pages/upload.py", label="Upload a BRSR PDF", icon=":material/upload_file:")
     st.stop()
 
 df = pd.DataFrame(rows)

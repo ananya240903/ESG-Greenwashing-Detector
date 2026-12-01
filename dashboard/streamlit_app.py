@@ -15,6 +15,8 @@ page = st.navigation(
         st.Page("app_pages/report.py", title="Report", icon=":material/description:", url_path="report",
                 help="One report's environmental claims, each with its verdict, the reason, and the "
                      "passages retrieved as evidence. Filter by verdict or search the text."),
+        st.Page("app_pages/upload.py", title="Upload", icon=":material/upload_file:", url_path="upload",
+                help="Add a BRSR PDF and watch it move through the pipeline."),
     ],
     position="top",
 )

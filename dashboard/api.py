@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import urllib.error
 import urllib.request
+import uuid
 
 import streamlit as st
 
@@ -22,12 +24,54 @@ class ApiError(RuntimeError):
     pass
 
 
-def _get(path: str):
+def _send(req: urllib.request.Request | str, timeout: float = 30):
+    """Returns (status, JSON body). The API's error responses carry a ProblemDetail 'detail'."""
     try:
-        with urllib.request.urlopen(f"{API_URL}{path}", timeout=30) as resp:
-            return json.load(resp)
-    except (urllib.error.URLError, TimeoutError) as exc:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, json.load(resp)
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.load(exc).get("detail") or exc.reason
+        except (ValueError, AttributeError):
+            detail = exc.reason
+        raise ApiError(f"The API rejected the request ({exc.code}): {detail}") from exc
+    except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as exc:
         raise ApiError(f"Could not reach the API at {API_URL}: {exc}") from exc
+
+
+def _get(path: str):
+    return _send(f"{API_URL}{path}")[1]
+
+
+def _multipart(fields: dict[str, str], file_field: str, filename: str, data: bytes) -> tuple[bytes, str]:
+    boundary = uuid.uuid4().hex
+    parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+             for k, v in fields.items()]
+    safe_name = filename.replace('"', "").replace("\r", "").replace("\n", "")
+    parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{file_field}"; '
+                 f'filename="{safe_name}"\r\nContent-Type: application/pdf\r\n\r\n'.encode() + data + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def upload(filename: str, data: bytes, company: str, fiscal_year: int) -> tuple[dict, bool]:
+    """Send a PDF into the pipeline. Returns (report, created); created is False when the
+    same file was uploaded before, in which case the existing report comes back."""
+    body, content_type = _multipart({"company": company, "fiscalYear": str(fiscal_year)}, "file", filename, data)
+    req = urllib.request.Request(f"{API_URL}/api/reports", data=body, method="POST",
+                                 headers={"Content-Type": content_type})
+    status, report = _send(req, timeout=120)
+    return report, status == 202
+
+
+def report(report_id: int) -> dict:
+    """One report with its pipeline status (not cached: used to watch progress)."""
+    return _get(f"/api/reports/{report_id}")
+
+
+def reports() -> list[dict]:
+    """Every uploaded report, whatever its status (not cached)."""
+    return _get("/api/reports")
 
 
 @st.cache_data(ttl=60, show_spinner=False)

@@ -73,8 +73,9 @@ curl http://127.0.0.1:8080/api/reports/1
 
 The **dashboard** is at <http://127.0.0.1:8501>. The Overview page ranks the reports by risk score;
 select one to open its Report page, which lists every claim with its verdict, the reason, and the
-passages retrieved as evidence, with filters by verdict and a text search. It reads only from the
-API ([dashboard/](dashboard/)).
+passages retrieved as evidence, with filters by verdict and a text search. The Upload page takes a
+new BRSR PDF (instead of the `curl` above) and shows it moving through the pipeline until it can be
+opened. The dashboard talks only to the API ([dashboard/](dashboard/)).
 
 Other ports: Postgres on `5432` (user/password/db `esg`), Kafdrop (Kafka UI) on `9000`.
 
